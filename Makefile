@@ -1,23 +1,39 @@
-OBJECTS =src/loader.o src/kmain.o
+OBJECTS = source/loader.o source/kmain.o drivers/io.o drivers/framebuffer.o
 CC = gcc
-CFLAGS = -m32 -nostdlib -fno-builtin -fno-stack-protector -nostartfiles -nodefaultlibs -Wall -Wextra
-LDFLAGS = -m elf_i386 -T link.ld
+CFLAGS = -m32 -nostdlib -fno-builtin -fno-stack-protector -nostartfiles -nodefaultlibs -Wall -Wextra -c
+LDFLAGS = -m elf_i386 -T link.ld --no-warn-rwx-segments
 AS = nasm
 ASFLAGS = -f elf32
 
-all: kernel.elf
+all: os.iso
 
-kernel.elf: $(OBJECTS)			
-		ld $(LDFLAGS) $(OBJECTS) -o kernel.elf
+kernel.elf: $(OBJECTS)
+	ld $(LDFLAGS) $(OBJECTS) -o kernel.elf
 
-src/loader.o: src/loader.s
-		$(AS) $(ASFLAGS) src/loader.s -o src/loader.o
+os.iso: kernel.elf
+	cp kernel.elf iso/boot/kernel.elf
+	genisoimage -R \
+	            -b boot/grub/stage2_eltorito \
+	            -no-emul-boot \
+	            -boot-load-size 4 \
+	            -A os \
+	            -input-charset utf8 \
+	            -quiet \
+	            -boot-info-table \
+	            -o os.iso \
+	            iso
 
-src/kmain.o: src/kmain.c
-		$(CC) $(CFLAGS) -c src/kmain.c -o src/kmain.o
+%.o: %.c
+	$(CC) $(CFLAGS) $< -o $@
+
+%.o: %.s
+	$(AS) $(ASFLAGS) $< -o $@
+
+run: os.iso
+	qemu-system-i386 -nographic -boot d -cdrom os.iso -m 32 -d cpu -D logQ.txt
+
+run-nographic: os.iso
+	qemu-system-i386 -nographic -monitor telnet::45454,server,nowait -serial mon:stdio -boot d -cdrom os.iso -m 32 -d cpu -D logQ.txt
 
 clean:
-		rm -f src/*.o kernel.elf
-
-run: kernel.elf
-		qemu-system-i386 -nographic -kernel kernel.elf
+	rm -f source/*.o drivers/*.o kernel.elf os.iso iso/boot/kernel.elf logQ.txt
