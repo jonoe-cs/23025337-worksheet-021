@@ -1,14 +1,24 @@
+global inb
 global outb
+global outw
 
-section .text
-; outb - send a byte to an I/O port
-; stack: [esp + 8] data byte
-;        [esp + 4] I/O port
-;        [esp    ] return address
-outb:
-    mov al, [esp + 8]
+; inb(unsigned short port) -> returns byte in AL
+inb:
     mov dx, [esp + 4]
+    xor eax, eax
+    in al, dx
+    ret
+
+; outb(unsigned short port, unsigned char data)
+outb:
+    mov dx, [esp + 4]
+    mov al, [esp + 8]
     out dx, al
     ret
 
-section .note.GNU-stack noalloc noexec nowrite progbits
+; outw(unsigned short port, unsigned short data)
+outw:
+    mov dx, [esp + 4]
+    mov ax, [esp + 6]
+    out dx, ax
+    ret

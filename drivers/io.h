@@ -1,6 +1,10 @@
 #ifndef INCLUDE_IO_H
 #define INCLUDE_IO_H
 
-void outb(unsigned short port, unsigned char data);
+#include "type.h"
+
+u8int  inb(u16int port);
+void   outb(u16int port, u8int data);
+void   outw(u16int port, u16int data);
 
 #endif
