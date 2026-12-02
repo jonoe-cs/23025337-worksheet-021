@@ -34,7 +34,7 @@ kernel.elf: $(OBJECTS)
 	$(AS) $(ASFLAGS) $< -o $@
 
 run: os.iso
-	qemu-system-i386 -cdrom os.iso -m 32 -nographic
+	qemu-system-i386 -cdrom os.iso -m 32 -display curses -device isa-debug-exit,iobase=0xf4,iosize=0x04
 
 clean:
 	rm -f source/*.o drivers/*.o kernel.elf os.iso iso/boot/kernel.elf logQ.txt

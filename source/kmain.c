@@ -22,50 +22,40 @@ static void skip_spaces(char **ptr) {
     }
 }
 
-static char *split_arg(char *line) {
+static void parse_command(char *line, char **cmd_out, char **arg_out) {
     char *p = line;
     skip_spaces(&p);
-    if (*p == '\0') {
-        return 0;
-    }
-
-    char *cmd = p;
-    while (*p != '\0' && *p != ' ' && *p != '\t') {
-        p++;
-    }
 
     if (*p == '\0') {
-        return cmd;
-    }
-
-    *p = '\0';
-    p++;
-    skip_spaces(&p);
-    return cmd;
-}
-
-static char *get_arg_after_cmd(char *line) {
-    char *p = line;
-    skip_spaces(&p);
-    while (*p != '\0' && *p != ' ' && *p != '\t') {
-        p++;
-    }
-    if (*p == '\0') {
-        return "";
-    }
-    *p = '\0';
-    p++;
-    skip_spaces(&p);
-    return p;
-}
-
-static void execute_command(char *line) {
-    char *cmd = split_arg(line);
-    if (cmd == 0 || *cmd == '\0') {
+        *cmd_out = 0;
+        *arg_out = "";
         return;
     }
 
-    char *arg = get_arg_after_cmd(line);
+    *cmd_out = p;
+    while (*p != '\0' && *p != ' ' && *p != '\t') {
+        p++;
+    }
+
+    if (*p == '\0') {
+        *arg_out = "";
+        return;
+    }
+
+    *p = '\0';
+    p++;
+    skip_spaces(&p);
+    *arg_out = p;
+}
+
+static void execute_command(char *line) {
+    char *cmd = 0;
+    char *arg = "";
+    parse_command(line, &cmd, &arg);
+
+    if (cmd == 0 || *cmd == '\0') {
+        return;
+    }
 
     if (str_eq(cmd, "help")) {
         fb_write("Available commands:\n");
@@ -85,6 +75,8 @@ static void execute_command(char *line) {
         fb_write("Shutting down...\n");
         /* QEMU / Bochs power-off port */
         outw(0x604, 0x2000);
+        /* QEMU isa-debug-exit device */
+        outl(0xf4, 0x00);
         while (1) {
             __asm__ volatile ("cli; hlt");
         }

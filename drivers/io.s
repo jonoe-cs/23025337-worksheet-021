@@ -1,6 +1,7 @@
 global inb
 global outb
 global outw
+global outl
 
 ; inb(unsigned short port) -> returns byte in AL
 inb:
@@ -21,4 +22,11 @@ outw:
     mov dx, [esp + 4]
     mov ax, [esp + 6]
     out dx, ax
+    ret
+
+; outl(unsigned short port, unsigned int data)
+outl:
+    mov dx, [esp + 4]
+    mov eax, [esp + 8]
+    out dx, eax
     ret
