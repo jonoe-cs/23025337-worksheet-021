@@ -16,6 +16,7 @@ Development environment
 - Compiler: GCC
 - Emulator: QEMU
 - Bootloader: GRUB
+- Build tool: Make
 
 Project files
 
@@ -64,20 +65,18 @@ Clean the project - make clean
 
 Testing
 
-Building the kernel             -
-Starting the kernel             -
-Running the C calculations      -
-Checking the EAX value          -
-Displaying the text on screen   -
+Building the kernel             - Pass
+Starting the kernel             - Pass
+Running the C calculations      - Pass
+Checking the EAX value          - Pass
+Displaying the text on screen   - Pass
 
 Evidence
 
 Framebuffer output  : ![Framebuffer Output](screenshots/framebuffer_output.png)
 EAX register        : ![EAX Log](screenshots/eax_log.png)
+OS & Calculations   : ![OS & Calc](screenshots/w21output.png)
 
 What I learned
 
-This worksheet helped me understand how a basic operating system starts. I learned how Assembly and C work together, how the kernel uses memory and how text can be displayed without a normal operating system.
-
-Improvements
-
+This worksheet helped me understand how a basic operating system starts. I learned how Assembly and C work together, how the kernel is loaded into memory, how CPU registers work and how the framebuffer can be used to display information on the screen.

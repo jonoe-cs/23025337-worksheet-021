@@ -15,6 +15,7 @@ align 4
 
 loader:
     mov esp, kernel_stack + KERNEL_STACK_SIZE
+    mov eax, 0xCAFEBABE
 
     call kmain
 

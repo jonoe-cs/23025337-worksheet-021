@@ -24,8 +24,4 @@ void fb_write_str(const char *str, unsigned char fg, unsigned char bg);
 void fb_write_int(int num, unsigned char fg, unsigned char bg);
 void fb_clear(void);
 
-void fb_putc(char c);
-void fb_write(const char *str);
-void fb_backspace(void);
-
 #endif

@@ -1,94 +1,85 @@
 #include "framebuffer.h"
 #include "io.h"
 
-#define FB_ADDRESS   0x000B8000
-#define FB_COLS      80
-#define FB_ROWS      25
-#define FB_CMD_PORT  0x3D4
-#define FB_DATA_PORT 0x3D5
-#define FB_HIGH_BYTE 14
-#define FB_LOW_BYTE  15
+#define FB_COMMAND_PORT 0x3D4
+#define FB_DATA_PORT    0x3D5
+#define FB_HIGH_BYTE_COMMAND 14
+#define FB_LOW_BYTE_COMMAND  15
 
-static u8int *const fb = (u8int *)FB_ADDRESS;
-static u16int cursor_pos = 0; /* 0 .. 2000 */
-static u8int  fb_attr = (VGA_BLACK << 4) | VGA_LIGHT_GREY;
+static char *fb = (char *) 0x000B8000;
+static unsigned short cursor_x = 0;
+static unsigned short cursor_y = 0;
 
-static void fb_move_hw_cursor(void) {
-    outb(FB_CMD_PORT, FB_HIGH_BYTE);
-    outb(FB_DATA_PORT, (u8int)((cursor_pos >> 8) & 0xFF));
-    outb(FB_CMD_PORT, FB_LOW_BYTE);
-    outb(FB_DATA_PORT, (u8int)(cursor_pos & 0xFF));
+void fb_move(unsigned short x, unsigned short y)
+{
+    cursor_x = x;
+    cursor_y = y;
+    unsigned short pos = y * 80 + x;
+
+    outb(FB_COMMAND_PORT, FB_HIGH_BYTE_COMMAND);
+    outb(FB_DATA_PORT, (pos >> 8) & 0x00FF);
+    outb(FB_COMMAND_PORT, FB_LOW_BYTE_COMMAND);
+    outb(FB_DATA_PORT, pos & 0x00FF);
 }
 
-static void fb_scroll_if_needed(void) {
-    if (cursor_pos < FB_COLS * FB_ROWS) {
-        fb_move_hw_cursor();
+void fb_write_cell(unsigned short x, unsigned short y, char c, unsigned char fg, unsigned char bg)
+{
+    unsigned int index = (y * 80 + x) * 2;
+    fb[index] = c;
+    fb[index + 1] = ((bg & 0x0F) << 4) | (fg & 0x0F);
+}
+
+void fb_write_str(const char *str, unsigned char fg, unsigned char bg)
+{
+    while (*str) {
+        if (*str == '\n') {
+            cursor_x = 0;
+            cursor_y++;
+        } else {
+            fb_write_cell(cursor_x, cursor_y, *str, fg, bg);
+            cursor_x++;
+            if (cursor_x >= 80) {
+                cursor_x = 0;
+                cursor_y++;
+            }
+        }
+        str++;
+    }
+    fb_move(cursor_x, cursor_y);
+}
+
+void fb_write_int(int num, unsigned char fg, unsigned char bg)
+{
+    char buffer[16];
+    int i = 0;
+
+    if (num == 0) {
+        fb_write_str("0", fg, bg);
         return;
     }
 
-    u32int row_bytes = FB_COLS * 2;
-    for (u32int r = 1; r < FB_ROWS; r++) {
-        for (u32int c = 0; c < row_bytes; c++) {
-            fb[(r - 1) * row_bytes + c] = fb[r * row_bytes + c];
+    if (num < 0) {
+        fb_write_str("-", fg, bg);
+        num = -num;
+    }
+
+    while (num > 0) {
+        buffer[i++] = (num % 10) + '0';
+        num /= 10;
+    }
+
+    while (i > 0) {
+        char c[2] = { buffer[--i], '\0' };
+        fb_write_str(c, fg, bg);
+    }
+}
+
+void fb_clear(void)
+{
+    for (unsigned short y = 0; y < 25; y++) {
+        for (unsigned short x = 0; x < 80; x++) {
+            fb_write_cell(x, y, ' ', FB_WHITE, FB_BLACK);
         }
     }
-
-    u32int last_row_start = (FB_ROWS - 1) * row_bytes;
-    for (u32int col = 0; col < FB_COLS; col++) {
-        fb[last_row_start + col * 2] = ' ';
-        fb[last_row_start + col * 2 + 1] = fb_attr;
-    }
-
-    cursor_pos = FB_COLS * (FB_ROWS - 1);
-    fb_move_hw_cursor();
-}
-
-void fb_clear(void) {
-    for (u32int i = 0; i < FB_COLS * FB_ROWS; i++) {
-        fb[i * 2] = ' ';
-        fb[i * 2 + 1] = fb_attr;
-    }
-    cursor_pos = 0;
-    fb_move_hw_cursor();
-}
-
-void fb_putc(char c) {
-    if (c == '\n') {
-        cursor_pos = ((cursor_pos / FB_COLS) + 1) * FB_COLS;
-        fb_scroll_if_needed();
-        return;
-    }
-    if (c == '\r') {
-        cursor_pos = (cursor_pos / FB_COLS) * FB_COLS;
-        fb_move_hw_cursor();
-        return;
-    }
-    if (c == '\t') {
-        u16int spaces = 4 - (cursor_pos % 4);
-        for (u16int i = 0; i < spaces; i++) {
-            fb_putc(' ');
-        }
-        return;
-    }
-
-    fb[cursor_pos * 2] = (u8int)c;
-    fb[cursor_pos * 2 + 1] = fb_attr;
-    cursor_pos++;
-    fb_scroll_if_needed();
-}
-
-void fb_write(const char *str) {
-    for (u32int i = 0; str[i] != '\0'; i++) {
-        fb_putc(str[i]);
-    }
-}
-
-void fb_backspace(void) {
-    if (cursor_pos == 0) {
-        return;
-    }
-    cursor_pos--;
-    fb[cursor_pos * 2] = ' ';
-    fb[cursor_pos * 2 + 1] = fb_attr;
-    fb_move_hw_cursor();
+    fb_move(0, 0);
 }
