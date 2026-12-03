@@ -1,41 +1,102 @@
-#include "../drivers/framebuffer.h"
+#include "framebuffer.h"
+#include "interrupts.h"
+#include "io.h"
+#include "type.h"
 
-int sum_of_three(int a, int b, int c)
-{
-    return a + b + c;
+#define LINE_MAX 128
+
+static s32int str_eq(const char *a, const char *b) {
+    u32int i = 0;
+    while (a[i] != '\0' && b[i] != '\0') {
+        if (a[i] != b[i]) {
+            return 0;
+        }
+        i++;
+    }
+    return a[i] == b[i];
 }
 
-int multiply(int a, int b)
-{
-    return a * b;
+static void skip_spaces(char **ptr) {
+    while (**ptr == ' ' || **ptr == '\t') {
+        (*ptr)++;
+    }
 }
 
-int subtract(int a, int b)
-{
-    return a - b;
+static void parse_command(char *line, char **cmd_out, char **arg_out) {
+    char *p = line;
+    skip_spaces(&p);
+
+    if (*p == '\0') {
+        *cmd_out = 0;
+        *arg_out = "";
+        return;
+    }
+
+    *cmd_out = p;
+    while (*p != '\0' && *p != ' ' && *p != '\t') {
+        p++;
+    }
+
+    if (*p == '\0') {
+        *arg_out = "";
+        return;
+    }
+
+    *p = '\0';
+    p++;
+    skip_spaces(&p);
+    *arg_out = p;
 }
 
-int kmain(void)
-{
-    int s = sum_of_three(10, 20, 30);
-    int m = multiply(s, 2);
-    int res = subtract(m, 15);
+static void execute_command(char *line) {
+    char *cmd = 0;
+    char *arg = "";
+    parse_command(line, &cmd, &arg);
 
+    if (cmd == 0 || *cmd == '\0') {
+        return;
+    }
+
+    if (str_eq(cmd, "help")) {
+        fb_write("Available commands:\n");
+        fb_write("  help     - Show this command list\n");
+        fb_write("  echo     - Print text back to screen\n");
+        fb_write("  clear    - Clear the screen\n");
+        fb_write("  version  - Display OS version info\n");
+        fb_write("  shutdown - Halt/power off the system\n");
+    } else if (str_eq(cmd, "echo")) {
+        fb_write(arg);
+        fb_putc('\n');
+    } else if (str_eq(cmd, "clear")) {
+        fb_clear();
+    } else if (str_eq(cmd, "version")) {
+        fb_write("MyOS v0.2 (x86 Bare-Metal Interrupt Shell)\n");
+    } else if (str_eq(cmd, "shutdown")) {
+        fb_write("Shutting down...\n");
+        /* QEMU / Bochs power-off port */
+        outw(0x604, 0x2000);
+        /* QEMU isa-debug-exit device */
+        outl(0xf4, 0x00);
+        while (1) {
+            __asm__ volatile ("cli; hlt");
+        }
+    } else {
+        fb_write("Unknown command: ");
+        fb_write(cmd);
+        fb_putc('\n');
+    }
+}
+
+void kmain(void) {
     fb_clear();
-    fb_move(0, 0);
-    fb_write_str("Worksheet 02 Part 1 - Tiny OS Booted!\n", FB_LIGHT_GREEN, FB_BLACK);
-    
-    fb_move(0, 2);
-    fb_write_str("sum_of_three(10, 20, 30) = ", FB_WHITE, FB_BLACK);
-    fb_write_int(s, FB_LIGHT_CYAN, FB_BLACK);
+    fb_write("Booting MyOS...\n");
+    interrupts_init();
+    fb_write("Interrupts enabled. Type 'help' to begin.\n\n");
 
-    fb_move(0, 3);
-    fb_write_str("multiply(60, 2)          = ", FB_WHITE, FB_BLACK);
-    fb_write_int(m, FB_LIGHT_CYAN, FB_BLACK);
-
-    fb_move(0, 4);
-    fb_write_str("subtract(120, 15)        = ", FB_WHITE, FB_BLACK);
-    fb_write_int(res, FB_LIGHT_CYAN, FB_BLACK);
-
-    return 0xCAFEBABE;
+    char line[LINE_MAX];
+    while (1) {
+        fb_write("myos> ");
+        readline(line, LINE_MAX);
+        execute_command(line);
+    }
 }
